@@ -1,43 +1,65 @@
 # 實作完成前檢查清單
 
-每項記錄通過或未通過。未通過要修正，修不了的寫進完成回報。純 API 跳過「前端」。
+每項記錄通過或未通過。未通過要修正，修不了的寫進完成回報。純 API 跳過「前端」。變更完成前也用這份，只看與這次修改有關的項目。
 
 ## 自動檢查
 
 在新程式目錄外執行即可，`-Root` 指向新程式目錄：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File <skill目錄>/scripts/verify-impl.ps1 -Root <新程式目錄> -ReferenceName <參考專案名稱>[,<其他名稱>] [-ApiOnly]
+powershell -ExecutionPolicy Bypass -File <skill目錄>/scripts/verify-impl.ps1 -Root <新程式目錄> -ReferenceName <參考專案名稱>[,<其他名稱>] [-ApiOnly] [-NoAuditLog]
 ```
 
-- [ ] 腳本全部 PASS。WARN（剩下的 `{{編號}}` 佔位符）全數列入完成回報的未實作。
+- [ ] 腳本沒有 FAIL。WARN 全數列入完成回報：剩下的 `{{編號}}` 佔位符、05 有而程式沒有的 API、前端找不到呼叫字面的端點、只列在 08 的行為案例、未追蹤的檔案。
 
-腳本涵蓋：每個 mapping method 有 `@ServicesAuditLog`；沒有 `@Autowired`；Controller 不持有 Mapper；Mapper XML 的 `${}` 都有常數註解；Controller 與錯誤處理不把例外原文帶出；多資料來源時 `@Transactional` 指定 `transactionManager`；語系檔 key 一致；沒有寫死帳密或連線字串；沒有參考專案名稱；前端只在 `services` 使用 axios；頁面不再引用假資料。
+腳本涵蓋：每個 mapping method 有 `@ServicesAuditLog`（參考架構沒有使用時加 `-NoAuditLog`）；沒有 `@Autowired`；Controller 不持有 Mapper；Mapper XML 的 `${}` 都有常數註解；Controller 與錯誤處理不把例外原文帶出；多資料來源時 `@Transactional` 指定 `transactionManager`；語系檔 key 一致；沒有寫死帳密或連線字串；沒有參考專案名稱；前端只在 `services` 用 axios 發請求；頁面不再引用假資料；程式的每個端點都寫在 05；05 的每個 `T` 案例都有測試或列在 08。
 
 ## 人工檢查
 
 ### 流程
 
 - [ ] 00 的必要參數都已確認，或在設定檔留 `{{編號}}` 佔位符並列入未實作。
-- [ ] 05 每支 API 都有 Controller method，06 覆蓋率與 03 總表一致。
+- [ ] 06 覆蓋率與 03 總表一致。「未答時」是「該切片不實作」而沒有答案的 `Q`，對應的 API 沒有寫程式。
+- [ ] 骨架驗收的每一項都通過，或列入未驗證。
 - [ ] 每個切片完成時都跑過測試；完成回報列出的命令是真的執行過的。
+- [ ] 完成回報把已驗證與未驗證分開列。沒有執行過的沒有寫成通過。
 
 ### 後端
 
 - [ ] Controller 沒有 catch 業務例外，業務錯誤一律用 key 丟出。
 - [ ] 主 Service 的編號註解與 05 的處理流程編號一致。
 - [ ] 寫入 API 的測試涵蓋：驗證失敗不寫入、程序呼叫次數、失敗時已寫入資料是否保留。
-- [ ] 後端測試通過。參考架構有 PMD 或 Checkstyle 時通過。
+- [ ] 新系統沒有舊系統沒有的驗證、長度限制或預設值；有的話已記成 `D`。
+- [ ] 後端測試通過。參考架構有 PMD、Checkstyle 或 SonarQube 規則時通過。
+- [ ] 業務字面在 YAML、Java、XML、前端只出現在設定，或由設定算出來的地方。
+- [ ] 新增頁與 Excel 共有欄位只有一個驗證方法。
+- [ ] 每個 API 在前端有呼叫者，或 05 已標成不提供。純 API 改查 05。
+- [ ] 依賴沒有 SNAPSHOT 版本；有的話列入完成回報。
+- [ ] log 沒有 cookie、token、session id。
 
 ### 前端
 
 - [ ] 每支 API 的 request、response 都有型別。
-- [ ] 錯誤畫面列出後端 `details`；逾時不自動重送。
+- [ ] 錯誤畫面列出後端 `details`；逾時不自動重送。只有 404 當成查無資料。
+- [ ] 條件改變後，舊的查詢回應不會蓋掉新結果，也不會解除送出按鈕的鎖定。
 - [ ] 前端 lint 零警告、型別檢查、正式建置通過；有 formatter 時已執行。
-- [ ] 瀏覽器走過每個保留頁面的主流程、空狀態、失敗狀態。
+- [ ] 瀏覽器走過每個保留頁面的主流程、空狀態、失敗狀態。沒有瀏覽器工具時列為未驗證。
+
+### 精簡自查
+
+每個切片完成時看一次這個切片新增的程式，有就當下刪掉：
+
+- [ ] 只有一個呼叫點的包裝函式或包裝元件。
+- [ ] 只是把呼叫轉給另一個方法的私有方法。
+- [ ] 同一次處理裡重複呼叫同一個查詢或同一個翻譯。
+- [ ] 欄位與既有型別重疊的中介 record 或 DTO。
+- [ ] 永遠是同一個值或永遠是 null 的欄位與參數。
+
+驗證、權限檢查、交易邊界與錯誤處理不在精簡範圍內。刪除類別前先列出它註冊的 bean、filter 與設定鍵，確認由誰接手。
 
 ## 交付
 
 - [ ] README 有本機啟動、設定鍵、API 列表、測試命令與結果、待確認參數、未驗證項目。
 - [ ] `docs/modernization/README.md` 的階段狀態表已更新。
 - [ ] 08 補上實作與文件的差異，以及實作中另外發現、未處理的問題。
+- [ ] 未追蹤的原始碼、測試、fixture 與 `docs/modernization` 都列在完成回報，提醒一併提交。
